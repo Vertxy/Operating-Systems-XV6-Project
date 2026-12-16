@@ -22,6 +22,23 @@ sys_getpid(void)
   return myproc()->pid;
 }
 
+extern struct spinlock wait_lock;
+
+uint64
+sys_getppid(void)
+{
+  struct proc *p = myproc();
+  int ppid = 0;
+
+  acquire(&wait_lock);
+
+  if (p->parent != 0)
+    ppid = p->parent->pid;
+
+  release(&wait_lock);
+
+  return ppid;
+}
 uint64
 sys_fork(void)
 {
