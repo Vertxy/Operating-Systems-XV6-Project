@@ -127,3 +127,15 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+uint64
+sys_getptable(void)
+{
+  uint64 addr;
+  int nproc;
+
+  argaddr(0, &addr);
+  argint(1, &nproc);
+
+  return getptable(addr, nproc);
+}
+

@@ -153,6 +153,8 @@ UPROGS=\
 	$U/_dorphan\
 	$U/_sync\
 	$U/_testppid\
+	$U/_ps\
+	$U/_testptable\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
