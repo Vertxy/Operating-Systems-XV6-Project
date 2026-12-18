@@ -123,6 +123,7 @@ allocproc(void)
 
 found:
   p->pid = allocpid();
+  p->arrival_time = (uint64)p->pid;
   p->state = USED;
 
   // Allocate a trapframe page.
@@ -163,6 +164,7 @@ freeproc(struct proc *p)
   p->pagetable = 0;
   p->sz = 0;
   p->pid = 0;
+  p->arrival_time = 0;
   p->name[0] = 0;
   p->chan = 0;
   p->killed = 0;
@@ -442,6 +444,42 @@ scheduler(void)
     intr_off();
 
     int found = 0;
+#ifdef FCFS
+    struct proc *chosen = 0;
+    uint64 earliest = 0;
+
+    // Find the earliest created runnable process.
+    for (p = proc; p < &proc[NPROC]; p++) {
+      acquire(&p->lock);
+
+      if (p->state == RUNNABLE &&
+          (chosen == 0 || p->arrival_time < earliest)) {
+        chosen = p;
+        earliest = p->arrival_time;
+      }
+
+      release(&p->lock);
+    }
+
+    // Run the selected process.
+    if (chosen != 0) {
+      acquire(&chosen->lock);
+
+      if (chosen->state == RUNNABLE &&
+          chosen->arrival_time == earliest) {
+        chosen->state = RUNNING;
+        c->proc = chosen;
+
+        swtch(&c->context, &chosen->context);
+
+        mycpu()->intena = 0;
+        c->proc = 0;
+      }
+
+      release(&chosen->lock);
+      found = 1;
+    }
+#else
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
       if (p->state == RUNNABLE) {
@@ -462,6 +500,7 @@ scheduler(void)
       }
       release(&p->lock);
     }
+#endif
     if (found == 0) {
       // nothing to run; stop running on this core until an interrupt.
       asm volatile("wfi");
