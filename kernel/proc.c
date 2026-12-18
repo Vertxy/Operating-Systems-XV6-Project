@@ -5,7 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
-
+#include "pstat.h"
 struct cpu cpus[NCPU];
 
 struct proc proc[NPROC];
@@ -700,4 +700,74 @@ procdump(void)
     printk("%d %s %s", p->pid, state, p->name);
     printk("\n");
   }
+}
+
+int
+getptable(uint64 addr, int nproc)
+{
+  struct proc *p;
+  struct pstat info;
+  int count = 0;
+
+  if (addr == 0 || nproc < 1)
+    return 0;
+
+  acquire(&wait_lock);
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+
+    if (p->state == UNUSED) {
+      release(&p->lock);
+      continue;
+    }
+
+    memset(&info, 0, sizeof(info));
+
+    info.pid = p->pid;
+    info.ppid = p->parent ? p->parent->pid : 0;
+    info.size = p->sz;
+
+    safestrcpy(info.name, p->name, sizeof(info.name));
+
+    switch (p->state) {
+      case USED:
+        safestrcpy(info.state, "USED", 16);
+        break;
+      case SLEEPING:
+        safestrcpy(info.state, "SLEEPING", 16);
+        break;
+      case RUNNABLE:
+        safestrcpy(info.state, "RUNNABLE", 16);
+        break;
+      case RUNNING:
+        safestrcpy(info.state, "RUNNING", 16);
+        break;
+      case ZOMBIE:
+        safestrcpy(info.state, "ZOMBIE", 16);
+        break;
+      default:
+        safestrcpy(info.state, "UNKNOWN", 16);
+    }
+
+    release(&p->lock);
+
+    if (copyout(myproc()->pagetable,
+		myproc()->sz,
+                addr + count * sizeof(info),
+                (char *)&info,
+                sizeof(info)) < 0) {
+      release(&wait_lock);
+      return 0;
+    }
+
+    count++;
+
+    if (count >= nproc)
+      break;
+  }
+
+  release(&wait_lock);
+
+  return 1;
 }
