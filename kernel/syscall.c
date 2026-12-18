@@ -6,7 +6,7 @@
 #include "proc.h"
 #include "syscall.h"
 #include "defs.h"
-
+#include "datetime.h"
 // Fetch the uint64 at addr from the current process.
 int
 fetchaddr(uint64 addr, uint64 *ip)
@@ -96,6 +96,7 @@ extern uint64 sys_getppid(void);
 extern uint64 sys_getptable(void);
 extern uint64 sys_setpriority(void);
 extern uint64 sys_getpriority(void);
+extern uint64 sys_datetime(void);
 extern uint64 sys_sbrk(void);
 extern uint64 sys_pause(void);
 extern uint64 sys_uptime(void);
@@ -127,6 +128,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_getptable] sys_getptable,
   [SYS_setpriority] = sys_setpriority,
   [SYS_getpriority] = sys_getpriority,
+  [SYS_datetime] = sys_datetime,
   [SYS_sbrk]    = sys_sbrk,
   [SYS_pause]   = sys_pause,
   [SYS_uptime]  = sys_uptime,
@@ -156,4 +158,69 @@ syscall(void)
     printk("%d %s: unknown sys call %d\n", p->pid, p->name, num);
     p->trapframe->a0 = -1;
   }
+}
+
+static int
+dt_leap(int year)
+{
+  return (year % 4 == 0 && year % 100 != 0)
+         || year % 400 == 0;
+}
+
+uint64
+sys_datetime(void)
+{
+  uint64 addr;
+  uint64 seconds;
+  uint64 days;
+  int year = 1970;
+  int month = 0;
+
+  struct datetime dt;
+
+  int months[] = {
+    31, 28, 31, 30, 31, 30,
+    31, 31, 30, 31, 30, 31
+  };
+
+  argaddr(0, &addr);
+
+  if(addr == 0)
+    return -1;
+
+  seconds = (uint64)BOOT_EPOCH
+            + r_time() / 10000000;
+
+  dt.second = seconds % 60;
+  seconds /= 60;
+
+  dt.minute = seconds % 60;
+  seconds /= 60;
+
+  dt.hour = seconds % 24;
+  days = seconds / 24;
+
+  while(days >= 365 + dt_leap(year)){
+    days -= 365 + dt_leap(year);
+    year++;
+  }
+
+  dt.year = year;
+
+  if(dt_leap(year))
+    months[1] = 29;
+
+  while(month < 11 && days >= months[month]){
+    days -= months[month];
+    month++;
+  }
+
+  dt.month = month + 1;
+  dt.day = days + 1;
+
+  if(copyout(myproc()->pagetable, myproc()->sz,
+           addr, (char *)&dt, sizeof(dt)) < 0)
+  return -1;
+
+  return 0;
 }
