@@ -47,3 +47,4 @@ entry("uptime");
 entry("sync");
 entry("setpriority");
 entry("getpriority");
+entry("datetime");

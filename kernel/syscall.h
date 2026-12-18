@@ -25,3 +25,4 @@
 #define SYS_getptable 24
 #define SYS_setpriority 25
 #define SYS_getpriority 26
+#define SYS_datetime 27

@@ -96,6 +96,10 @@ ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS += -fno-pie -nopie
 endif
 
+BOOT_EPOCH := $(shell date +%s)
+CFLAGS += -DBOOT_EPOCH=$(BOOT_EPOCH)
+
+
 LDFLAGS = -z max-page-size=4096
 
 $K/kernel: $(OBJS) $K/kernel.ld
@@ -164,6 +168,9 @@ UPROGS=\
 	$U/_ps\
 	$U/_testptable\
         $U/_prioritytest\
+	$U/_uptime\
+	$U/_diff\
+	$U/_datetime\
 	$U/_fcfstest
 
 fs.img: mkfs/mkfs README $(UPROGS)
