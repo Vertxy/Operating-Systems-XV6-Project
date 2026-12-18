@@ -75,13 +75,14 @@ struct trapframe {
   /* 272 */ uint64 t5;
   /* 280 */ uint64 t6;
 };
-
+ #define PRIORITY_MIN 0
+ #define PRIORITY_MAX 31
+ #define DEFAULT_PRIORITY 16
 enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
 // Per-process state
 struct proc {
   struct spinlock lock;
-
   // p->lock must be held when using these:
   enum procstate state; // Process state
   void *chan;           // If non-zero, sleeping on chan
@@ -89,6 +90,7 @@ struct proc {
   int xstate;           // Exit status to be returned to parent's wait
   int pid;              // Process ID
   uint64 arrival_time;  // FCFS process arrival order
+  int priority;         // Process priority
   // wait_lock must be held when using this:
   struct proc *parent; // Parent process
 
