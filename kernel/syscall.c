@@ -94,6 +94,8 @@ extern uint64 sys_dup(void);
 extern uint64 sys_getpid(void);
 extern uint64 sys_getppid(void);
 extern uint64 sys_getptable(void);
+extern uint64 sys_setpriority(void);
+extern uint64 sys_getpriority(void);
 extern uint64 sys_sbrk(void);
 extern uint64 sys_pause(void);
 extern uint64 sys_uptime(void);
@@ -123,6 +125,8 @@ static uint64 (*syscalls[])(void) = {
   [SYS_getpid]  = sys_getpid,
   [SYS_getppid] = sys_getppid,
   [SYS_getptable] sys_getptable,
+  [SYS_setpriority] = sys_setpriority,
+  [SYS_getpriority] = sys_getpriority,
   [SYS_sbrk]    = sys_sbrk,
   [SYS_pause]   = sys_pause,
   [SYS_uptime]  = sys_uptime,

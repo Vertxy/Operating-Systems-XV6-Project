@@ -85,6 +85,8 @@ SCHEDULER ?= RR
 
 ifeq ($(SCHEDULER),FCFS)
 CFLAGS += -DFCFS
+else ifeq ($(SCHEDULER),PRIORITY)
+CFLAGS += -DPRIORITY
 endif
 # Disable PIE when possible (for Ubuntu 16.10 toolchain)
 ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
@@ -161,6 +163,7 @@ UPROGS=\
 	$U/_testppid\
 	$U/_ps\
 	$U/_testptable\
+        $U/_prioritytest\
 	$U/_fcfstest
 
 fs.img: mkfs/mkfs README $(UPROGS)

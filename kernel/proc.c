@@ -124,6 +124,7 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->arrival_time = (uint64)p->pid;
+  p->priority = DEFAULT_PRIORITY;
   p->state = USED;
 
   // Allocate a trapframe page.
@@ -165,6 +166,7 @@ freeproc(struct proc *p)
   p->sz = 0;
   p->pid = 0;
   p->arrival_time = 0;
+  p->priority = DEFAULT_PRIORITY;
   p->name[0] = 0;
   p->chan = 0;
   p->killed = 0;
@@ -432,6 +434,9 @@ scheduler(void)
 {
   struct proc *p;
   struct cpu *c = mycpu();
+  #ifdef PRIORITY
+  int next_index = 0;
+  #endif
 
   c->proc = 0;
   for (;;) {
@@ -478,6 +483,52 @@ scheduler(void)
 
       release(&chosen->lock);
       found = 1;
+    }
+#elif defined(PRIORITY)
+    int selected = -1;
+    int best_priority = PRIORITY_MAX + 1;
+    int selected_pid = 0;
+
+    // Find the highest-priority runnable process.
+    for (int i = 0; i < NPROC; i++) {
+      int index = (next_index + i) % NPROC;
+      p = &proc[index];
+
+      acquire(&p->lock);
+
+      if (p->state == RUNNABLE &&
+          p->priority < best_priority) {
+        selected = index;
+        best_priority = p->priority;
+        selected_pid = p->pid;
+      }
+
+      release(&p->lock);
+    }
+
+    // Execute the selected process.
+    if (selected != -1) {
+      p = &proc[selected];
+      acquire(&p->lock);
+
+      found = 1;
+
+      if (p->state == RUNNABLE &&
+          p->pid == selected_pid &&
+          p->priority == best_priority) {
+
+        next_index = (selected + 1) % NPROC;
+
+        p->state = RUNNING;
+        c->proc = p;
+
+        swtch(&c->context, &p->context);
+
+        mycpu()->intena = 0;
+        c->proc = 0;
+      }
+
+      release(&p->lock);
     }
 #else
     for (p = proc; p < &proc[NPROC]; p++) {
@@ -809,4 +860,54 @@ getptable(uint64 addr, int nproc)
   release(&wait_lock);
 
   return 1;
+}
+// Change the priority of a process.
+int
+setpriority(int pid, int priority)
+{
+  struct proc *p;
+
+  if (pid <= 0 ||
+      priority < PRIORITY_MIN ||
+      priority > PRIORITY_MAX) {
+    return -1;
+  }
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+
+    if (p->state != UNUSED && p->pid == pid) {
+      p->priority = priority;
+      release(&p->lock);
+      return 0;
+    }
+
+    release(&p->lock);
+  }
+
+  return -1;
+}
+// Retrieve the priority of a process.
+int
+getpriority(int pid)
+{
+  struct proc *p;
+  int priority;
+
+  if (pid <= 0)
+    return -1;
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+
+    if (p->state != UNUSED && p->pid == pid) {
+      priority = p->priority;
+      release(&p->lock);
+      return priority;
+    }
+
+    release(&p->lock);
+  }
+
+  return -1;
 }
